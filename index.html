@@ -82,10 +82,6 @@
           <i data-lucide="bookmark-check" class="w-3.5 h-3.5 text-blue-600"></i>
           <span class="hidden sm:inline">Save Template</span>
         </button>
-        <button type="button" id="btnShareGuide" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0047ba] rounded-lg hover:bg-blue-800 transition shadow-sm">
-          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
-          <span>Share &amp; Deploy</span>
-        </button>
       </div>
     </div>
   </header>
@@ -696,44 +692,6 @@
       </div>
     </section>
   </main>
-
-  <!-- Share & Deploy Modal -->
-  <div id="shareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="px-6 py-4 bg-[#0047ba] text-white flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i data-lucide="globe" class="w-5 h-5"></i>
-          <h3 class="font-bold text-base">Share with the MEG HR Team</h3>
-        </div>
-        <button type="button" id="btnCloseShare" class="p-1 rounded-lg hover:bg-white/20 transition">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <div class="p-6 space-y-4 text-sm text-slate-700 max-h-[75vh] overflow-y-auto">
-        <p class="leading-relaxed">
-          This studio is a <strong>100% self-contained web application</strong> with the official MEG logo embedded inside. It requires <strong>no server, no API keys, and no developer permissions</strong>.
-        </p>
-        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
-          <h4 class="font-bold text-blue-900 text-xs uppercase tracking-wider">Option 1: Instant Public URL (Recommended — 30 Seconds)</h4>
-          <ol class="list-decimal list-inside space-y-1 text-xs text-blue-900">
-            <li>Download this single HTML file (or save it as <code class="bg-white px-1 rounded font-mono">index.html</code>).</li>
-            <li>Open <strong>app.netlify.com/drop</strong> (or Cloudflare Pages / GitHub Pages).</li>
-            <li>Drag &amp; drop the folder containing <code class="bg-white px-1 rounded font-mono">index.html</code> to get an instant HTTPS link (e.g., <code class="bg-white px-1 rounded font-mono">meg-hr-announcements.netlify.app</code>).</li>
-            <li>Share that link with HR colleagues—works on desktop &amp; mobile with zero login.</li>
-          </ol>
-        </div>
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
-          <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider">Option 2: Company Intranet / SharePoint / Google Drive</h4>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Upload the single <code class="bg-slate-200 px-1 rounded font-mono">.html</code> file to your MEG HR SharePoint or Google Drive folder. Colleagues can open it directly in Chrome or Edge without installing anything.
-          </p>
-        </div>
-        <div class="text-xs text-slate-500 border-t border-slate-200 pt-3">
-          <strong>Usage Notes:</strong> All PDF, Word (.docx), PNG, and JPG exports happen locally inside each user's browser—employee photos and HR data never leave the user's device. Auto-translation uses a built-in corporate HR dictionary plus an optional public translation fallback when online.
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Interactive Circular Photo Cropper Modal -->
   <div id="cropModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
@@ -2218,17 +2176,6 @@
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
         triggerDownload(blob, "MEG-Announcement-Template.json");
         showToast("Template JSON exported");
-      });
-
-      document.getElementById("btnShareGuide").addEventListener("click", () => {
-        const m = document.getElementById("shareModal");
-        m.classList.remove("hidden");
-        m.classList.add("flex");
-      });
-      document.getElementById("btnCloseShare").addEventListener("click", () => {
-        const m = document.getElementById("shareModal");
-        m.classList.add("hidden");
-        m.classList.remove("flex");
       });
 
       loadSavedTemplatesList();
