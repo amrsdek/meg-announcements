@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MEG — Employee Announcement Generator Dashboard</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --meg-blue: #0047ba;
+      --meg-navy: #0a1931;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Unified A4 Announcement Sheet (595 x 842) */
+    .announcement-sheet {
+      width: 595px;
+      height: 842px;
+      background: #ffffff;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 20px 50px -12px rgba(10, 25, 49, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.06);
+      transform-origin: top left;
+    }
+    /* Ensure Arabic cursive ligatures never break */
+    [dir="rtl"], .ar-text {
+      letter-spacing: 0 !important;
+      font-variant-ligatures: normal;
+      font-feature-settings: "liga" 1, "calt" 1;
+    }
+    .preview-stage {
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim { animation: fadeSlide 0.2s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img id="navLogo" src="data:image/png;base64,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" alt="MEG Middle East Glass" class="h-8 w-auto object-contain shrink-0" />
+        <div class="h-6 w-px bg-slate-200 hidden sm:block"></div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Employee Announcement Studio</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Middle East Glass • HR Corporate Communications</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden md:flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+          <button type="button" data-preset="younes" class="preset-btn px-2.5 py-1 text-xs font-medium rounded-md transition text-slate-700 hover:bg-white hover:shadow-sm">Sample: Maint. MEGQ</button>
+          <button type="button" data-preset="blank" class="preset-btn px-2.5 py-1 text-xs font-medium rounded-md transition text-blue-700 bg-blue-50 hover:bg-blue-100">+ New Blank</button>
+        </div>
+
+        <button type="button" id="btnSavePreset" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
+          <i data-lucide="bookmark-check" class="w-3.5 h-3.5 text-blue-600"></i>
+          <span class="hidden sm:inline">Save Template</span>
+        </button>
+        <button type="button" id="btnShareGuide" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0047ba] rounded-lg hover:bg-blue-800 transition shadow-sm">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+          <span>Share &amp; Deploy</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Left Control Sidebar -->
+    <aside class="w-full lg:w-[440px] xl:w-[470px] bg-white border-r border-slate-200 flex flex-col shrink-0 lg:h-[calc(100vh-4rem)]">
+      <!-- Tabs -->
+      <nav class="grid grid-cols-4 border-b border-slate-200 bg-slate-50/70 p-1.5 gap-1 shrink-0">
+        <button type="button" data-tab="content" class="tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition bg-white text-[#0047ba] shadow-sm">
+          <i data-lucide="user-pen" class="w-4 h-4 mb-1"></i>
+          <span>Content</span>
+        </button>
+        <button type="button" data-tab="bilingual" class="tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+          <i data-lucide="languages" class="w-4 h-4 mb-1"></i>
+          <span>Translate</span>
+        </button>
+        <button type="button" data-tab="design" class="tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+          <i data-lucide="palette" class="w-4 h-4 mb-1"></i>
+          <span>Design</span>
+        </button>
+        <button type="button" data-tab="export" class="tab-btn flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+          <i data-lucide="download" class="w-4 h-4 mb-1"></i>
+          <span>Export</span>
+        </button>
+      </nav>
+
+      <!-- Tab Content Area -->
+      <div class="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5 space-y-5">
+
+        <!-- TAB 1: CONTENT -->
+        <section id="panel-content" class="tab-panel space-y-5">
+          <!-- Mobile preset selector -->
+          <div class="md:hidden">
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Load Reference Sample</label>
+            <select id="mobilePresetSelect" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white">
+              <option value="younes">Sample: Maint. MEGQ</option>
+              <option value="blank">+ New Blank Announcement</option>
+            </select>
+          </div>
+
+          <!-- Employee Photo -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <i data-lucide="camera" class="w-3.5 h-3.5 text-[#0047ba]"></i> Employee Portrait
+              </span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Editable</span>
+            </div>
+            <div class="flex items-center gap-3.5">
+              <div id="photoThumbWrap" class="w-16 h-16 rounded-full bg-slate-200 border-2 border-white shadow flex items-center justify-center overflow-hidden shrink-0">
+                <img id="photoThumb" src="" alt="Preview" class="w-full h-full object-cover hidden" />
+                <i id="photoThumbPlaceholder" data-lucide="user" class="w-7 h-7 text-slate-400"></i>
+              </div>
+              <div class="flex-1 space-y-2">
+                <div class="flex flex-wrap gap-2">
+                  <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg hover:bg-slate-50 text-slate-700 shadow-sm">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span>Upload Photo</span>
+                    <input type="file" id="photoInput" accept="image/png,image/jpeg,image/jpg,image/webp" class="hidden" />
+                  </label>
+                  <button type="button" id="btnOpenCropper" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-blue-50 text-[#0047ba] border border-blue-200 rounded-lg hover:bg-blue-100 transition">
+                    <i data-lucide="crop" class="w-3.5 h-3.5"></i>
+                    <span>Adjust Crop</span>
+                  </button>
+                  <button type="button" id="btnRemovePhoto" class="px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition">Remove</button>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                  <input type="checkbox" id="chkShowPhoto" class="rounded text-[#0047ba]" checked />
+                  <span>Include portrait in announcement</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Core Identity -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Employee &amp; Role Details</h2>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Editable</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Gender (Auto-Pronouns)</label>
+                <select id="inpGender" class="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                  <option value="male">Male (Mr. / his / له)</option>
+                  <option value="female">Female (Ms. / her / لها)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Honorific / Title</label>
+                <select id="inpHonorific" class="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                  <option value="mr">Mr. / الأستاذ</option>
+                  <option value="ms">Ms. / الأستاذة</option>
+                  <option value="eng">Eng. / المهندس</option>
+                  <option value="ch">Ch. / الكيميائي</option>
+                  <option value="dr">Dr. / الدكتور</option>
+                  <option value="none">None</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Full Name (English)</label>
+              <input type="text" id="inpNameEn" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500" placeholder="e.g., Tamer Younes" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Full Name (Arabic)</label>
+              <input type="text" id="inpNameAr" dir="rtl" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500" placeholder="مثال: تامر يونس" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Job Title (English)</label>
+              <input type="text" id="inpJobTitleEn" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500" placeholder="e.g., Cold End Maintenance Manager (MEGQ)" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Job Title (Arabic)</label>
+              <input type="text" id="inpJobTitleAr" dir="rtl" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500" placeholder="مثال: مدير إدارة صيانة المنطقة الباردة (ميج القليوبية)" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Department / Function</label>
+                <input type="text" id="inpDeptEn" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g., Engineering Services" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Plant / Location</label>
+                <select id="inpPlant" class="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                  <option value="Head Office - Nasr City">Head Office - Nasr City (مدينة نصر)</option>
+                  <option value="Sadat Plant">Sadat Plant (مصنع السادات)</option>
+                  <option value="MEGQ">MEGQ (ميج القليوبية)</option>
+                  <option value="Custom">Custom Location</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="customLocationWrap" class="hidden grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Custom Location (EN)</label>
+                <input type="text" id="inpCustomLocEn" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="Location (EN)" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Custom Location (AR)</label>
+                <input type="text" id="inpCustomLocAr" dir="rtl" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="الموقع (AR)" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Effective Joining Date</label>
+                <input type="date" id="inpJoinDate" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Announcement Type</label>
+                <select id="inpHeaderType" class="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                  <option value="org">Organizational Announcement</option>
+                  <option value="welcome">Welcome Announcement</option>
+                  <option value="appt">Appointment Notice</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Reporting To (English)</label>
+              <input type="text" id="inpReportToEn" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g., Engineering Services Manager Eng. Abdel-Kader Ibrahim" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Reporting To (Arabic)</label>
+              <input type="text" id="inpReportToAr" dir="rtl" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="مثال: مدير الخدمات الصناعية المهندس / عبد القادر إبراهيم" />
+            </div>
+          </div>
+
+          <!-- Background & Experience -->
+          <div class="space-y-3 pt-3 border-t border-slate-200">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Background &amp; Credentials</h2>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Editable</span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Education / Key Highlight (Optional - EN)</label>
+              <input type="text" id="inpEduEn" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g., Holds an MBA in Strategic Planning Management" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Professional Experience Summary (EN)</label>
+              <textarea id="inpBioEn" rows="3" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Previous Corporations / Industries</label>
+              <input type="text" id="inpCompaniesEn" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g., Roots Pulses  •  Coca-Cola HBC  •  Esperanto Spain Group" />
+            </div>
+          </div>
+
+          <!-- Contact Details -->
+          <div class="space-y-3 pt-3 border-t border-slate-200">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 cursor-pointer">
+                <input type="checkbox" id="chkShowContact" class="rounded text-[#0047ba]" checked />
+                <span>Include Contact Details</span>
+              </label>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Optional</span>
+            </div>
+            <div id="contactInputsWrap" class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Extension</label>
+                <input type="text" id="inpExt" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g., 1302" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Corporate Email</label>
+                <input type="email" id="inpEmail" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" placeholder="name@meg.com.eg" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom Dynamic Sections -->
+          <div class="space-y-3 pt-3 border-t border-slate-200">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Custom Sections</h2>
+              <button type="button" id="btnAddSection" class="inline-flex items-center gap-1 text-xs font-semibold text-[#0047ba] hover:underline">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Section
+              </button>
+            </div>
+            <div id="customSectionsList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Fixed Corporate Content Notice -->
+          <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i> Fixed Corporate Identity
+              </span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-white">Fixed</span>
+            </div>
+            <p class="text-xs text-blue-800 leading-relaxed">
+              Official <strong>MEG (Middle East Glass)</strong> logo, <strong>THE CLEAR CHOICE</strong> brand tagline, and standard HR opening/closing phrasing are locked into the corporate frame. You can refine wording in the Translate tab if needed.
+            </p>
+          </div>
+        </section>
+
+        <!-- TAB 2: BILINGUAL & TRANSLATION -->
+        <section id="panel-bilingual" class="tab-panel hidden space-y-5">
+          <div class="bg-gradient-to-br from-blue-50 to-slate-50 border border-blue-200 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4 text-[#0047ba]"></i> Built-In Corporate Translator
+              </h2>
+              <span id="transStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Ready</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Automatically translate between English and Arabic while preserving MEG corporate terminology, titles, and formal HR tone. Edit any field below independently.
+            </p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" id="btnTranslateEnToAr" class="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#0047ba] rounded-lg hover:bg-blue-800 transition shadow-sm">
+                <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
+                <span>Translate EN → AR</span>
+              </button>
+              <button type="button" id="btnTranslateArToEn" class="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition shadow-sm">
+                <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
+                <span>Translate AR → EN</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Independent English Text Overrides -->
+          <div class="space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1.5">English Content (LTR)</h3>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Header Title (EN)</label>
+              <input type="text" id="inpTitleEn" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Opening Corporate Phrase (EN)</label>
+              <textarea id="inpOpeningEn" rows="2" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Closing Welcome Message (EN)</label>
+              <textarea id="inpClosingEn" rows="2" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"></textarea>
+            </div>
+          </div>
+
+          <!-- Independent Arabic Text Overrides -->
+          <div class="space-y-3 pt-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1.5">Arabic Content (RTL)</h3>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Header Title (AR)</label>
+              <input type="text" id="inpTitleAr" dir="rtl" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Opening Corporate Phrase (AR)</label>
+              <textarea id="inpOpeningAr" dir="rtl" rows="2" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Education / Highlight (AR)</label>
+              <input type="text" id="inpEduAr" dir="rtl" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Experience Summary (AR)</label>
+              <textarea id="inpBioAr" dir="rtl" rows="3" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Previous Corporations (AR)</label>
+              <input type="text" id="inpCompaniesAr" dir="rtl" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Closing Welcome Message (AR)</label>
+              <textarea id="inpClosingAr" dir="rtl" rows="2" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: DESIGN & LAYOUT -->
+        <section id="panel-design" class="tab-panel hidden space-y-5">
+          <!-- Template Variations -->
+          <div class="space-y-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Corporate Design Template</h2>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-template="executive" class="tpl-btn p-2.5 rounded-xl border-2 border-[#0047ba] bg-blue-50/50 text-left transition">
+                <div class="h-10 rounded bg-white border border-slate-200 mb-1.5 overflow-hidden flex flex-col">
+                  <div class="h-2.5 bg-[#0047ba]"></div>
+                  <div class="flex-1 flex items-center justify-center"><div class="w-4 h-4 rounded-full bg-slate-200"></div></div>
+                </div>
+                <div class="text-xs font-bold text-slate-900">Executive</div>
+                <div class="text-[10px] text-slate-500">Clean &amp; Modern</div>
+              </button>
+              <button type="button" data-template="editorial" class="tpl-btn p-2.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white text-left transition">
+                <div class="h-10 rounded bg-slate-50 border border-slate-200 mb-1.5 p-1 flex items-center gap-1.5">
+                  <div class="w-4 h-4 rounded bg-slate-300 shrink-0"></div>
+                  <div class="flex-1 space-y-1"><div class="h-1.5 bg-slate-300 rounded w-3/4"></div><div class="h-1 bg-slate-200 rounded w-1/2"></div></div>
+                </div>
+                <div class="text-xs font-bold text-slate-900">Editorial</div>
+                <div class="text-[10px] text-slate-500">Boardroom</div>
+              </button>
+              <button type="button" data-template="heritage" class="tpl-btn p-2.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white text-left transition">
+                <div class="h-10 rounded bg-white border border-slate-200 mb-1.5 overflow-hidden flex flex-col">
+                  <div class="h-5 bg-gradient-to-r from-[#0047ba] to-[#0a1931]"></div>
+                  <div class="flex-1"></div>
+                </div>
+                <div class="text-xs font-bold text-slate-900">Heritage</div>
+                <div class="text-[10px] text-slate-500">Bold Header</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Brand Color Palette -->
+          <div class="space-y-2.5 pt-3 border-t border-slate-200">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Brand Palette</h2>
+            <div class="flex items-center gap-2">
+              <button type="button" data-palette="meg" class="palette-btn flex-1 py-2 px-2 rounded-lg border border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50">
+                <span class="w-3.5 h-3.5 rounded-full bg-[#0047ba]"></span> MEG Cobalt
+              </button>
+              <button type="button" data-palette="navy" class="palette-btn flex-1 py-2 px-2 rounded-lg border border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50">
+                <span class="w-3.5 h-3.5 rounded-full bg-[#0f172a]"></span> Obsidian
+              </button>
+              <button type="button" data-palette="slate" class="palette-btn flex-1 py-2 px-2 rounded-lg border border-slate-300 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-slate-50">
+                <span class="w-3.5 h-3.5 rounded-full bg-[#1e40af]"></span> Sapphire
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 pt-1">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Primary</label>
+                <input type="color" id="inpColorPrimary" value="#0047ba" class="w-full h-8 rounded cursor-pointer border border-slate-300 p-0.5" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Dark Accent</label>
+                <input type="color" id="inpColorDark" value="#0a1931" class="w-full h-8 rounded cursor-pointer border border-slate-300 p-0.5" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Soft Tint</label>
+                <input type="color" id="inpColorTint" value="#f0f5ff" class="w-full h-8 rounded cursor-pointer border border-slate-300 p-0.5" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Typography -->
+          <div class="space-y-3 pt-3 border-t border-slate-200">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Typography &amp; Alignment</h2>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">English Font</label>
+                <select id="inpFontEn" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                  <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
+                  <option value="'Inter', sans-serif">Inter Corporate</option>
+                  <option value="'Playfair Display', serif">Playfair Editorial</option>
+                  <option value="Georgia, serif">Classic Serif</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Arabic Font</label>
+                <select id="inpFontAr" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                  <option value="'Cairo', sans-serif">Cairo Modern</option>
+                  <option value="'IBM Plex Sans Arabic', sans-serif">IBM Plex Arabic</option>
+                  <option value="'Tajawal', sans-serif">Tajawal Clean</option>
+                  <option value="'Amiri', serif">Amiri Formal</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Text Alignment</label>
+                <select id="inpAlign" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                  <option value="center">Centered (Balanced)</option>
+                  <option value="start">Directional (LTR / RTL)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Portrait Shape</label>
+                <select id="inpPhotoShape" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white">
+                  <option value="9999px">Circle</option>
+                  <option value="16px">Rounded Square</option>
+                  <option value="6px">Sharp Executive</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>Font Scale</span>
+                <span id="lblFontScale" class="font-semibold">100%</span>
+              </div>
+              <input type="range" id="inpFontScale" min="85" max="115" value="100" class="w-full accent-[#0047ba]" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>Portrait Size</span>
+                <span id="lblPhotoSize" class="font-semibold">116px</span>
+              </div>
+              <input type="range" id="inpPhotoSize" min="80" max="160" value="116" class="w-full accent-[#0047ba]" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>Vertical Spacing</span>
+                <span id="lblSpacing" class="font-semibold">Normal</span>
+              </div>
+              <input type="range" id="inpSpacing" min="1" max="3" step="1" value="2" class="w-full accent-[#0047ba]" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>Logo Size</span>
+                <span id="lblLogoSize" class="font-semibold">34px</span>
+              </div>
+              <input type="range" id="inpLogoSize" min="24" max="48" value="34" class="w-full accent-[#0047ba]" />
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: EXPORT & FILE NAMING -->
+        <section id="panel-export" class="tab-panel hidden space-y-5">
+          <!-- Automatic Naming Convention -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <i data-lucide="file-badge" class="w-3.5 h-3.5 text-[#0047ba]"></i> Auto File Naming
+              </h2>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">MEG Standard</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Automatically follows your reference files' <code class="bg-slate-200 px-1 rounded">Organizational Announcement- ...</code> convention.</p>
+            <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input type="checkbox" id="chkIncludeNameInFile" class="rounded text-[#0047ba]" checked />
+              <span>Include Employee Name in filename</span>
+            </label>
+            <div class="bg-white border border-slate-200 rounded-lg p-2.5 space-y-1 text-[11px] font-mono text-slate-700 break-all">
+              <div><span class="text-blue-600 font-bold">EN:</span> <span id="previewFilenameEn"></span></div>
+              <div><span class="text-emerald-600 font-bold">AR:</span> <span id="previewFilenameAr"></span></div>
+              <div><span class="text-purple-600 font-bold">BOTH:</span> <span id="previewFilenameBoth"></span></div>
+            </div>
+          </div>
+
+          <!-- Download Matrix -->
+          <div class="space-y-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Download Announcements</h2>
+
+            <!-- PDF -->
+            <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <i data-lucide="file-text" class="w-4 h-4 text-rose-600"></i>
+                <span>Print-Ready PDF (.pdf)</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-export="pdf-en" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">English</button>
+                <button type="button" data-export="pdf-ar" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">Arabic</button>
+                <button type="button" data-export="pdf-both" class="export-btn py-2 px-2 text-xs font-semibold bg-[#0047ba] hover:bg-blue-800 text-white rounded-lg transition">Both (2-Pg)</button>
+              </div>
+            </div>
+
+            <!-- Pixel-Perfect Word DOCX -->
+            <div class="border-2 border-blue-200 bg-blue-50/30 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2 text-xs font-bold text-blue-950">
+                  <i data-lucide="file-check-2" class="w-4 h-4 text-[#0047ba]"></i>
+                  <span>Pixel-Perfect Word (.docx)</span>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Exact Full-Page</span>
+              </div>
+              <p class="text-[11px] text-slate-600">Full-bleed A4 design preserving 100% of shadows, gradients, rounded pills, logo, and portrait.</p>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-export="docxexact-en" class="export-btn py-2 px-2 text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 rounded-lg transition">English</button>
+                <button type="button" data-export="docxexact-ar" class="export-btn py-2 px-2 text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 rounded-lg transition">Arabic</button>
+                <button type="button" data-export="docxexact-both" class="export-btn py-2 px-2 text-xs font-semibold bg-[#0047ba] hover:bg-blue-800 text-white rounded-lg transition">Both (2-Pg)</button>
+              </div>
+            </div>
+
+            <!-- Editable Native Word DOCX -->
+            <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2 text-xs font-bold text-slate-800">
+                  <i data-lucide="file-type-2" class="w-4 h-4 text-blue-600"></i>
+                  <span>Editable Word (.docx)</span>
+                </div>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Full-Page Text</span>
+              </div>
+              <p class="text-[11px] text-slate-500">Editable text &amp; shaded tables pinned full-page with embedded portrait and logo.</p>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-export="docx-en" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">English</button>
+                <button type="button" data-export="docx-ar" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">Arabic</button>
+                <button type="button" data-export="docx-both" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-lg transition">Both (2-Pg)</button>
+              </div>
+            </div>
+
+            <!-- High-Res PNG -->
+            <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <i data-lucide="image" class="w-4 h-4 text-emerald-600"></i>
+                <span>High-Res Image (.png)</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-export="png-en" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">English</button>
+                <button type="button" data-export="png-ar" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">Arabic</button>
+                <button type="button" data-export="png-both" class="export-btn py-2 px-2 text-xs font-semibold bg-[#0047ba] hover:bg-blue-800 text-white rounded-lg transition">Both (.zip)</button>
+              </div>
+            </div>
+
+            <!-- High-Res JPG -->
+            <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <i data-lucide="image-plus" class="w-4 h-4 text-amber-600"></i>
+                <span>Compressed Image (.jpg)</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-export="jpg-en" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">English</button>
+                <button type="button" data-export="jpg-ar" class="export-btn py-2 px-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition">Arabic</button>
+                <button type="button" data-export="jpg-both" class="export-btn py-2 px-2 text-xs font-semibold bg-[#0047ba] hover:bg-blue-800 text-white rounded-lg transition">Both (.zip)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Saved Reusable Templates -->
+          <div class="space-y-2.5 pt-3 border-t border-slate-200">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Saved HR Templates</h2>
+              <button type="button" id="btnExportConfig" class="text-xs font-semibold text-[#0047ba] hover:underline">Export JSON</button>
+            </div>
+            <div id="savedTemplatesList" class="space-y-1.5 text-xs text-slate-500"></div>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+
+    <!-- Right Live Preview Canvas -->
+    <section class="flex-1 flex flex-col lg:h-[calc(100vh-4rem)] overflow-hidden">
+      <!-- Preview Toolbar -->
+      <div class="bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+          <button type="button" data-view="both" class="view-btn px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-[#0047ba] shadow-sm transition">Side-by-Side (AR + EN)</button>
+          <button type="button" data-view="en" class="view-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">English Only</button>
+          <button type="button" data-view="ar" class="view-btn px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">Arabic Only</button>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1.5 text-xs text-slate-600">
+            <span>Zoom:</span>
+            <select id="inpZoom" class="border border-slate-300 rounded-md px-2 py-1 text-xs bg-white font-medium">
+              <option value="0.65">65%</option>
+              <option value="0.78" selected>78% (Fit)</option>
+              <option value="0.9">90%</option>
+              <option value="1">100%</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preview Stage -->
+      <div class="flex-1 overflow-auto preview-stage p-4 sm:p-8 flex justify-center items-start">
+        <div id="previewContainer" class="flex flex-wrap justify-center items-start gap-8 transition-all">
+          <!-- English Card Wrapper -->
+          <div id="wrapEn" class="flex flex-col items-center">
+            <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span class="w-2 h-2 rounded-full bg-blue-600"></span> English Version (LTR)
+            </div>
+            <div id="cardEnSlot"></div>
+          </div>
+
+          <!-- Arabic Card Wrapper -->
+          <div id="wrapAr" class="flex flex-col items-center">
+            <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span class="w-2 h-2 rounded-full bg-emerald-600"></span> Arabic Version (RTL)
+            </div>
+            <div id="cardArSlot"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Share & Deploy Modal -->
+  <div id="shareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-[#0047ba] text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="globe" class="w-5 h-5"></i>
+          <h3 class="font-bold text-base">Share with the MEG HR Team</h3>
+        </div>
+        <button type="button" id="btnCloseShare" class="p-1 rounded-lg hover:bg-white/20 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4 text-sm text-slate-700 max-h-[75vh] overflow-y-auto">
+        <p class="leading-relaxed">
+          This studio is a <strong>100% self-contained web application</strong> with the official MEG logo embedded inside. It requires <strong>no server, no API keys, and no developer permissions</strong>.
+        </p>
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
+          <h4 class="font-bold text-blue-900 text-xs uppercase tracking-wider">Option 1: Instant Public URL (Recommended — 30 Seconds)</h4>
+          <ol class="list-decimal list-inside space-y-1 text-xs text-blue-900">
+            <li>Download this single HTML file (or save it as <code class="bg-white px-1 rounded font-mono">index.html</code>).</li>
+            <li>Open <strong>app.netlify.com/drop</strong> (or Cloudflare Pages / GitHub Pages).</li>
+            <li>Drag &amp; drop the folder containing <code class="bg-white px-1 rounded font-mono">index.html</code> to get an instant HTTPS link (e.g., <code class="bg-white px-1 rounded font-mono">meg-hr-announcements.netlify.app</code>).</li>
+            <li>Share that link with HR colleagues—works on desktop &amp; mobile with zero login.</li>
+          </ol>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+          <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider">Option 2: Company Intranet / SharePoint / Google Drive</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Upload the single <code class="bg-slate-200 px-1 rounded font-mono">.html</code> file to your MEG HR SharePoint or Google Drive folder. Colleagues can open it directly in Chrome or Edge without installing anything.
+          </p>
+        </div>
+        <div class="text-xs text-slate-500 border-t border-slate-200 pt-3">
+          <strong>Usage Notes:</strong> All PDF, Word (.docx), PNG, and JPG exports happen locally inside each user's browser—employee photos and HR data never leave the user's device. Auto-translation uses a built-in corporate HR dictionary plus an optional public translation fallback when online.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Circular Photo Cropper Modal -->
+  <div id="cropModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3.5 bg-[#0047ba] text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="crop" class="w-4 h-4"></i>
+          <h3 class="font-bold text-sm">Adjust Employee Portrait</h3>
+        </div>
+        <button type="button" id="btnCropCancelTop" class="p-1 rounded-lg hover:bg-white/20 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-500 text-center">Drag the photo inside the circle to position the face, and use the zoom slider to frame it cleanly.</p>
+        <div class="flex justify-center">
+          <div class="relative w-[280px] h-[280px] rounded-2xl bg-slate-900/90 flex items-center justify-center overflow-hidden select-none shadow-inner">
+            <canvas id="cropCanvas" width="280" height="280" class="cursor-grab active:cursor-grabbing touch-none"></canvas>
+            <div class="pointer-events-none absolute inset-0 border-[18px] border-slate-900/55 rounded-2xl"></div>
+            <div class="pointer-events-none absolute w-[244px] h-[244px] rounded-full border-2 border-white/90 shadow-sm"></div>
+          </div>
+        </div>
+
+        <!-- Zoom & Nudge Controls -->
+        <div class="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs text-slate-700">
+            <span class="font-semibold">Zoom</span>
+            <span id="lblCropZoom" class="font-mono font-bold text-[#0047ba]">100%</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnCropZoomOut" class="w-7 h-7 rounded-lg bg-white border border-slate-300 flex items-center justify-center text-slate-700 hover:bg-slate-100 font-bold">-</button>
+            <input type="range" id="inpCropZoom" min="1" max="3" step="0.02" value="1" class="flex-1 accent-[#0047ba]" />
+            <button type="button" id="btnCropZoomIn" class="w-7 h-7 rounded-lg bg-white border border-slate-300 flex items-center justify-center text-slate-700 hover:bg-slate-100 font-bold">+</button>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] font-medium text-slate-500">Fine Position:</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-nudge="left" class="crop-nudge px-2 py-1 text-xs bg-white border border-slate-300 rounded hover:bg-slate-100">←</button>
+              <button type="button" data-nudge="up" class="crop-nudge px-2 py-1 text-xs bg-white border border-slate-300 rounded hover:bg-slate-100">↑</button>
+              <button type="button" data-nudge="down" class="crop-nudge px-2 py-1 text-xs bg-white border border-slate-300 rounded hover:bg-slate-100">↓</button>
+              <button type="button" data-nudge="right" class="crop-nudge px-2 py-1 text-xs bg-white border border-slate-300 rounded hover:bg-slate-100">→</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" id="btnCropReset" class="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Reset</button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnCropCancel" class="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition">Cancel</button>
+            <button type="button" id="btnCropApply" class="px-4 py-2 text-xs font-semibold text-white bg-[#0047ba] hover:bg-blue-800 rounded-lg transition shadow-sm">Apply &amp; Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-xs font-semibold toast-anim">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg">Done</span>
+  </div>
+
+  <script>
+    const MEG_LOGO_SRC = "data:image/png;base64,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";
+    let MEG_LOGO_WHITE_SRC = "";
+    let STYLED_PORTRAIT_SRC = "";
+
+    const LOCATIONS = {
+      "Head Office - Nasr City": { en: "Head Office - Nasr City", ar: "Head Office - مدينة نصر" },
+      "Sadat Plant": { en: "Sadat Plant", ar: "مصنع السادات" },
+      "MEGQ": { en: "MEGQ", ar: "ميج القليوبية" }
+    };
+
+    const PRESETS = {
+      younes: {
+        gender: "male",
+        honorific: "eng",
+        nameEn: "Tamer Younes",
+        nameAr: "تامر يونس",
+        jobTitleEn: "Cold End Maintenance Manager (MEGQ)",
+        jobTitleAr: "مدير إدارة صيانة المنطقة الباردة (ميج القليوبية)",
+        deptEn: "Engineering Services",
+        plant: "MEGQ",
+        customLocEn: "",
+        customLocAr: "",
+        joinDate: "2026-11-01",
+        headerType: "org",
+        reportToEn: "Engineering Services Manager Eng. Abdel-Kader Ibrahim",
+        reportToAr: "مدير الخدمات الصناعية المهندس / عبد القادر إبراهيم",
+        eduEn: "Holds an MBA in Strategic Planning Management",
+        eduAr: "حاصل على ماجستير إدارة الأعمال في التخطيط الإستراتيجي",
+        bioEn: "With extensive experience in Project Management, Machinery, Production Lines, and Preventive Maintenance across leading corporations such as:",
+        bioAr: "ولديه خبرة واسعة في مجال إدارة المشاريع وصيانة ماكينات وخطوط الإنتاج والصيانة الوقائية بعدة صناعات بمؤسسات كبرى مثل:",
+        companiesEn: "Roots Pulses  •  Coca-Cola HBC  •  Esperanto Spain Group",
+        companiesAr: "Roots Pulses  •  Coca-Cola HBC  •  Esperanto Spain Group",
+        showContact: true,
+        ext: "1302",
+        email: "tamer.younes@meg.com.eg",
+        titleEn: "Organizational Announcement",
+        titleAr: "إعلان تنظيمي",
+        openingEn: "The Human Resources Department is pleased to announce the appointment of",
+        openingAr: "يسر إدارة الموارد البشرية أن تعلن عن تعيين",
+        closingEn: "Please join us in welcoming Eng. Tamer and wishing him every success in his new role.",
+        closingAr: "تدعو إدارة الموارد البشرية جميع العاملين للترحيب بالمهندس / تامر ونتمنى له التوفيق في مهام عمله الجديد.",
+        customSections: []
+      },
+      blank: {
+        gender: "male",
+        honorific: "mr",
+        nameEn: "",
+        nameAr: "",
+        jobTitleEn: "",
+        jobTitleAr: "",
+        deptEn: "Human Resources",
+        plant: "Head Office - Nasr City",
+        customLocEn: "",
+        customLocAr: "",
+        joinDate: new Date().toISOString().split("T")[0],
+        headerType: "org",
+        reportToEn: "",
+        reportToAr: "",
+        eduEn: "",
+        eduAr: "",
+        bioEn: "Brings extensive professional experience in the field across leading organizations including:",
+        bioAr: "يمتلك خبرة مهنية واسعة في مجاله بمؤسسات كبرى مثل:",
+        companiesEn: "",
+        companiesAr: "",
+        showContact: true,
+        ext: "",
+        email: "",
+        titleEn: "Organizational Announcement",
+        titleAr: "إعلان تنظيمي",
+        openingEn: "The Human Resources Department is pleased to announce the appointment of",
+        openingAr: "يسر إدارة الموارد البشرية أن تعلن عن تعيين",
+        closingEn: "Please join us in welcoming our new colleague to Middle East Glass and wishing them continued success.",
+        closingAr: "تدعو إدارة الموارد البشرية جميع العاملين للترحيب بزميلنا الجديد ونتمنى له كل التوفيق في مهام عمله الجديد.",
+        customSections: []
+      }
+    };
+
+    const DESIGN_DEFAULTS = {
+      template: "executive",
+      primaryColor: "#0047ba",
+      darkColor: "#0a1931",
+      tintColor: "#f0f5ff",
+      fontEn: "'Plus Jakarta Sans', sans-serif",
+      fontAr: "'Cairo', sans-serif",
+      align: "center",
+      photoShape: "9999px",
+      fontScale: 100,
+      photoSize: 116,
+      spacing: 2,
+      logoSize: 34,
+      showPhoto: true,
+      rawPhotoDataUrl: "",
+      crop: { x: 0, y: 0, zoom: 1 },
+      photoDataUrl: "",
+      includeNameInFile: true,
+      viewMode: "both",
+      zoom: 0.78
+    };
+
+    let state = {
+      data: JSON.parse(JSON.stringify(PRESETS.younes)),
+      design: JSON.parse(JSON.stringify(DESIGN_DEFAULTS))
+    };
+
+    const HR_DICT_EN_AR = {
+      "Organizational Announcement": "إعلان تنظيمي",
+      "Welcome Announcement": "رسالة ترحيب",
+      "Appointment Notice": "قرار تعيين",
+      "Human Resources": "الموارد البشرية",
+      "Human Resources Department": "إدارة الموارد البشرية",
+      "Compensation & Benefits Manager": "مدير الأجور والمزايا",
+      "Quality Control Manager": "مدير إدارة مراقبة الجودة",
+      "Cold End Maintenance Manager": "مدير إدارة صيانة المنطقة الباردة",
+      "Plant Manager": "مدير المصنع",
+      "HR Director": "رئيس قطاع الموارد البشرية",
+      "Engineering Services Manager": "مدير الخدمات الصناعية",
+      "Engineering Services": "الخدمات الصناعية",
+      "Finance Manager": "مدير الإدارة المالية",
+      "Supply Chain Manager": "مدير سلسلة الإمداد",
+      "Production Manager": "مدير الإنتاج",
+      "Sadat Plant": "مصنع السادات",
+      "Head Office - Nasr City": "Head Office - مدينة نصر",
+      "MEGQ": "ميج القليوبية"
+    };
+
+    const HONORIFICS = {
+      mr: { en: "Mr.", ar: "الأستاذ /" },
+      ms: { en: "Ms.", ar: "الأستاذة /" },
+      eng: { en: "Eng.", ar: "المهندس /" },
+      ch: { en: "Ch.", ar: "الكيميائي /" },
+      dr: { en: "Dr.", ar: "الدكتور /" },
+      none: { en: "", ar: "" }
+    };
+
+    function buildWhiteLogo() {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || 541;
+          c.height = img.naturalHeight || 130;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          ctx.globalCompositeOperation = "source-in";
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, c.width, c.height);
+          MEG_LOGO_WHITE_SRC = c.toDataURL("image/png");
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = MEG_LOGO_SRC;
+      });
+    }
+
+    function renderCroppedSquareFromRaw(rawUrl, cropObj, outSize = 600) {
+      return new Promise(resolve => {
+        if (!rawUrl) return resolve("");
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement("canvas");
+          c.width = outSize;
+          c.height = outSize;
+          const ctx = c.getContext("2d");
+          const minDim = Math.min(img.naturalWidth, img.naturalHeight);
+          const baseScale = outSize / minDim;
+          const drawW = img.naturalWidth * baseScale * cropObj.zoom;
+          const drawH = img.naturalHeight * baseScale * cropObj.zoom;
+          // cropObj.x / y are normalized relative to 244px circle viewport
+          const offsetScale = outSize / 244;
+          const dx = (outSize - drawW) / 2 + cropObj.x * offsetScale;
+          const dy = (outSize - drawH) / 2 + cropObj.y * offsetScale;
+          ctx.drawImage(img, dx, dy, drawW, drawH);
+          resolve(c.toDataURL("image/png"));
+        };
+        img.src = rawUrl;
+      });
+    }
+
+    // Bake exact border, rounded/circle clip & soft drop shadow into a single PNG
+    // so Preview, PNG, JPG, PDF, Pixel-Perfect Word, and Editable Word match 1:1!
+    function bakeStyledPortrait() {
+      return new Promise(resolve => {
+        const cfg = state.design;
+        const pad = 28;
+        const inner = 360;
+        const total = inner + pad * 2;
+        const c = document.createElement("canvas");
+        c.width = total;
+        c.height = total;
+        const ctx = c.getContext("2d");
+
+        const r = cfg.photoShape === "9999px"
+          ? inner / 2
+          : (parseInt(cfg.photoShape, 10) || 16) * (inner / cfg.photoSize);
+
+        // Soft shadow + white outer frame
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 71, 186, 0.22)";
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(pad, pad, inner, inner, r);
+        ctx.fill();
+        ctx.restore();
+
+        const border = 10;
+        const imgBox = inner - border * 2;
+        const imgR = Math.max(0, r - border);
+
+        if (cfg.photoDataUrl) {
+          const img = new Image();
+          img.onload = () => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(pad + border, pad + border, imgBox, imgBox, imgR);
+            ctx.clip();
+            ctx.drawImage(img, pad + border, pad + border, imgBox, imgBox);
+            ctx.restore();
+            STYLED_PORTRAIT_SRC = c.toDataURL("image/png");
+            resolve();
+          };
+          img.src = cfg.photoDataUrl;
+        } else {
+          // Draw crisp tinted placeholder inside the same styled frame
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(pad + border, pad + border, imgBox, imgBox, imgR);
+          ctx.fillStyle = cfg.tintColor;
+          ctx.fill();
+          ctx.strokeStyle = cfg.primaryColor;
+          ctx.lineWidth = 10;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          const cx = total / 2;
+          const cy = total / 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy - 34, 42, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy + 88, 74, Math.PI * 1.15, Math.PI * 1.85);
+          ctx.stroke();
+          ctx.restore();
+          STYLED_PORTRAIT_SRC = c.toDataURL("image/png");
+          resolve();
+        }
+      });
+    }
+
+    function dataUrlToUint8Array(dataUrl) {
+      const base64 = dataUrl.split(",")[1];
+      const bin = atob(base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      document.getElementById("toastMsg").textContent = msg;
+      t.classList.remove("hidden");
+      t.classList.add("flex");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        t.classList.add("hidden");
+        t.classList.remove("flex");
+      }, 3000);
+    }
+
+    function formatDateEn(iso) {
+      if (!iso) return "[Effective Date]";
+      const d = new Date(iso + "T00:00:00");
+      if (isNaN(d.getTime())) return iso;
+      const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const dayNum = d.getDate();
+      const s = ["th", "st", "nd", "rd"];
+      const v = dayNum % 100;
+      const ord = s[(v - 20) % 10] || s[v] || s[0];
+      return `${days[d.getDay()]}, ${dayNum}${ord} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function formatDateAr(iso) {
+      if (!iso) return "[تاريخ التعيين]";
+      const d = new Date(iso + "T00:00:00");
+      if (isNaN(d.getTime())) return iso;
+      const days = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+      const months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+      return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function getDisplayNames() {
+      const h = HONORIFICS[state.data.honorific] || HONORIFICS.mr;
+      const enFull = [h.en, state.data.nameEn || "Employee Name"].filter(Boolean).join(" ");
+      const arFull = [h.ar, state.data.nameAr || "اسم الموظف"].filter(Boolean).join(" ");
+      return { enFull, arFull };
+    }
+
+    function getLocationDisplay(lang) {
+      const p = state.data.plant;
+      if (p === "Custom") {
+        return lang === "ar" ? (state.data.customLocAr || "") : (state.data.customLocEn || "");
+      }
+      const loc = LOCATIONS[p];
+      if (!loc) return p || "";
+      return lang === "ar" ? loc.ar : loc.en;
+    }
+
+    function buildFilenames() {
+      const title = (state.data.jobTitleEn || "New Position").replace(/[\\/:*?"<>|]/g, "").trim();
+      const name = (state.data.nameEn || "").replace(/[\\/:*?"<>|]/g, "").trim();
+      const locEn = getLocationDisplay("en").replace(/[\\/:*?"<>|]/g, "").trim();
+      const plantPart = locEn && locEn !== "Head Office - Nasr City" ? ` ${locEn}` : "";
+      const namePart = state.design.includeNameInFile && name ? ` - ${name}` : "";
+      const base = `Organizational Announcement- New ${title}${plantPart}${namePart}`;
+      return {
+        en: `${base} En.`,
+        ar: `${base} Ar.`,
+        both: `${base}`
+      };
+    }
+
+    // Unified Card Renderer used identically by Preview, PNG, JPG, PDF, and Pixel-Perfect Word
+    function renderAnnouncementCard(lang) {
+      const isAr = lang === "ar";
+      const d = state.data;
+      const cfg = state.design;
+      const names = getDisplayNames();
+      const scale = cfg.fontScale / 100;
+      const gapMap = { 1: "9px", 2: "14px", 3: "19px" };
+      const gap = gapMap[cfg.spacing] || "14px";
+      const isCentered = cfg.align === "center";
+      const alignCss = isCentered ? "center" : (isAr ? "right" : "left");
+      const flexAlign = isCentered ? "center" : "flex-start";
+      const fontFamily = isAr ? cfg.fontAr : cfg.fontEn;
+      const dir = isAr ? "rtl" : "ltr";
+      const whiteLogo = MEG_LOGO_WHITE_SRC || MEG_LOGO_SRC;
+
+      const title = isAr ? (d.titleAr || "إعلان تنظيمي") : (d.titleEn || "Organizational Announcement");
+      const opening = isAr ? d.openingAr : d.openingEn;
+      const fullName = isAr ? names.arFull : names.enFull;
+      const jobTitle = isAr ? (d.jobTitleAr || "المسمى الوظيفي") : (d.jobTitleEn || "Job Title");
+      const posLabel = isAr ? "في وظيفة" : "In the position of";
+      const locText = getLocationDisplay(lang);
+      const deptText = isAr ? (HR_DICT_EN_AR[d.deptEn] || d.deptEn) : d.deptEn;
+      const metaBadge = [deptText, locText].filter(Boolean).join("  •  ");
+
+      const reportLine = isAr
+        ? (d.reportToAr ? `ويتبع إدارياً وفنياً إلى ${d.reportToAr}` : "")
+        : (d.reportToEn ? `Reporting directly to ${d.reportToEn}` : "");
+      const dateLine = isAr
+        ? `وذلك اعتباراً من ${formatDateAr(d.joinDate)}`
+        : `Effective ${formatDateEn(d.joinDate)}`;
+      const edu = isAr ? d.eduAr : d.eduEn;
+      const bio = isAr ? d.bioAr : d.bioEn;
+      const companies = isAr ? d.companiesAr : d.companiesEn;
+      const closing = isAr ? d.closingAr : d.closingEn;
+
+      const portraitDisplaySize = cfg.photoSize + 16;
+      const photoHtml = cfg.showPhoto && STYLED_PORTRAIT_SRC ? `
+        <div style="width:100%; display:flex; justify-content:${flexAlign}; align-items:center;">
+          <img src="${STYLED_PORTRAIT_SRC}" alt="${fullName}" style="width:${portraitDisplaySize}px; height:${portraitDisplaySize}px; display:block;" />
+        </div>` : "";
+
+      const customHtml = (d.customSections || []).map(sec => {
+        const sTitle = isAr ? sec.titleAr : sec.titleEn;
+        const sBody = isAr ? sec.bodyAr : sec.bodyEn;
+        if (!sTitle && !sBody) return "";
+        return `
+          <div style="width:100%; background:${cfg.tintColor}; border-${isAr ? 'right' : 'left'}: 3px solid ${cfg.primaryColor}; padding: 10px 16px; border-radius: 6px; display:flex; flex-direction:column; align-items:${flexAlign}; text-align:${alignCss};">
+            ${sTitle ? `<div style="font-size:${12*scale}px; font-weight:700; color:${cfg.primaryColor}; margin-bottom:3px; line-height:1.3;">${sTitle}</div>` : ""}
+            ${sBody ? `<div style="font-size:${12.5*scale}px; color:#334155; line-height:1.55;">${sBody}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      const contactHtml = d.showContact && (d.ext || d.email) ? `
+        <div style="width:100%; display:flex; flex-wrap:wrap; align-items:center; justify-content:${flexAlign}; gap:18px; padding:10px 18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:${11.5*scale}px; color:#334155; line-height:${isAr ? '1.35' : '1.2'};">
+          ${d.ext ? `<span><strong>${isAr ? 'التليفون الداخلي:' : 'Ext:'}</strong> ${d.ext}</span>` : ""}
+          ${d.email ? `<span dir="ltr"><strong>${isAr ? 'البريد الإلكتروني:' : 'Email:'}</strong> ${d.email}</span>` : ""}
+        </div>` : "";
+
+      // Header variation with exact flex centering inside pills & badges
+      let headerBlock = "";
+      if (cfg.template === "heritage") {
+        headerBlock = `
+          <div style="width:100%; background: linear-gradient(135deg, ${cfg.primaryColor} 0%, ${cfg.darkColor} 100%); padding: 22px 36px; color:#ffffff; display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
+            <img src="${whiteLogo}" alt="MEG" style="height:${cfg.logoSize}px; width:auto; display:block;" />
+            <div style="display:flex; flex-direction:column; align-items:${isAr ? 'flex-start' : 'flex-end'}; justify-content:center; text-align:${isAr ? 'left' : 'right'};">
+              <div style="font-size:${10*scale}px; letter-spacing:1.6px; text-transform:uppercase; opacity:0.85; font-weight:700; line-height:1.2;" dir="ltr">Middle East Glass</div>
+              <div class="${isAr ? 'ar-text' : ''}" style="font-size:${17*scale}px; font-weight:800; margin-top:3px; line-height:1.25;">${title}</div>
+            </div>
+          </div>`;
+      } else if (cfg.template === "editorial") {
+        headerBlock = `
+          <div style="width:100%; padding: 24px 38px 16px; border-bottom: 2px solid ${cfg.primaryColor}; display:flex; align-items:center; justify-content:space-between; background:#ffffff; flex-shrink:0;">
+            <img src="${MEG_LOGO_SRC}" alt="MEG" style="height:${cfg.logoSize}px; width:auto; display:block;" />
+            <div style="display:flex; flex-direction:column; align-items:${isAr ? 'flex-start' : 'flex-end'}; justify-content:center; text-align:${isAr ? 'left' : 'right'};">
+              <div style="font-size:${10*scale}px; letter-spacing:1.4px; text-transform:uppercase; color:${cfg.primaryColor}; font-weight:700; line-height:1.2;" dir="ltr">HR Communications</div>
+              <div class="${isAr ? 'ar-text' : ''}" style="font-size:${16.5*scale}px; font-weight:800; color:${cfg.darkColor}; margin-top:2px; line-height:1.25;">${title}</div>
+            </div>
+          </div>`;
+      } else {
+        // Executive (Default) — pill badge uses inline-flex with exact symmetric centering
+        headerBlock = `
+          <div style="width:100%; flex-shrink:0;">
+            <div style="height:8px; background: linear-gradient(90deg, ${cfg.primaryColor}, ${cfg.darkColor}); width:100%;"></div>
+            <div style="padding: 20px 38px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #e2e8f0; background:#ffffff;">
+              <img src="${MEG_LOGO_SRC}" alt="MEG" style="height:${cfg.logoSize}px; width:auto; display:block;" />
+  <div class="${isAr ? 'ar-text' : ''}" style="display:inline-flex; align-items:center; justify-content:center; text-align:center; background:${cfg.tintColor}; color:${cfg.primaryColor}; padding:8px 18px; border-radius:9999px; font-size:${11.5*scale}px; font-weight:700; margin:0; white-space:nowrap;"><span style="display:block; margin:0; padding:0; line-height:${isAr ? '1.3' : '1.15'}; text-box-trim:trim-both; text-box-edge:cap alphabetic;">${title}</span></div>
+            </div>
+          </div>`;
+      }
+
+      return `
+        <div class="announcement-sheet" dir="${dir}" style="font-family:${fontFamily}; text-align:${alignCss};">
+          ${headerBlock}
+
+          <!-- Main Body -->
+          <div style="flex:1; width:100%; padding: 20px 42px; display:flex; flex-direction:column; align-items:${flexAlign}; justify-content:center; gap:${gap};">
+            ${photoHtml}
+
+            <div style="width:100%; font-size:${13.5*scale}px; color:#475569; font-weight:500; line-height:1.45;">
+              ${opening}
+            </div>
+
+            <div style="width:100%; display:flex; flex-direction:column; align-items:${flexAlign};">
+              <div style="font-size:${22.5*scale}px; font-weight:800; color:${cfg.darkColor}; line-height:1.25;">
+                ${fullName}
+              </div>
+              <div style="font-size:${12*scale}px; color:#64748b; margin-top:4px; font-weight:500; line-height:1.3;">
+                ${posLabel}
+              </div>
+              <div style="font-size:${16.5*scale}px; font-weight:700; color:${cfg.primaryColor}; margin-top:3px; line-height:1.35;">
+                ${jobTitle}
+              </div>
+              ${metaBadge ? `<div style="font-size:${11.5*scale}px; color:#64748b; margin-top:4px; font-weight:600; line-height:1.3;">${metaBadge}</div>` : ""}
+            </div>
+
+            <!-- Reporting & Effective Date Pill Box -->
+            <div style="width:100%; background:${cfg.tintColor}; border:1px solid ${cfg.primaryColor}22; border-radius:10px; padding:12px 20px; display:flex; flex-direction:column; align-items:${flexAlign}; justify-content:center; gap:4px; text-align:${alignCss};">
+              ${reportLine ? `<div style="font-size:${12.5*scale}px; font-weight:600; color:${cfg.darkColor}; line-height:1.4;">${reportLine}</div>` : ""}
+              <div style="font-size:${12.5*scale}px; font-weight:700; color:${cfg.primaryColor}; line-height:1.4;">${dateLine}</div>
+            </div>
+
+            <!-- Bio & Experience -->
+            ${(edu || bio || companies) ? `
+              <div style="width:100%; display:flex; flex-direction:column; align-items:${flexAlign}; gap:8px; font-size:${12.5*scale}px; color:#334155; line-height:1.6;">
+                ${edu ? `<div style="font-weight:600; color:${cfg.darkColor};">${edu}</div>` : ""}
+                ${bio ? `<div>${bio}</div>` : ""}
+                ${companies ? `<div style="width:100%; display:flex; align-items:center; justify-content:${flexAlign}; font-weight:700; color:${cfg.darkColor}; font-size:${12*scale}px; padding:9px 16px; background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0; text-align:${alignCss}; line-height:1.3;" dir="ltr">${companies}</div>` : ""}
+              </div>` : ""}
+
+            ${customHtml}
+
+            <div style="width:100%; font-size:${12.5*scale}px; color:#475569; line-height:1.55;">
+              ${closing}
+            </div>
+
+            ${contactHtml}
+          </div>
+
+          <!-- Fixed Corporate Footer -->
+          <div style="width:100%; background:${cfg.darkColor}; color:#ffffff; padding: 14px 38px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
+            <img src="${whiteLogo}" alt="MEG" style="height:24px; width:auto; display:block;" />
+            <div style="font-size:10px; letter-spacing:2.4px; font-weight:700; opacity:0.92; text-transform:uppercase; line-height:1.2;" dir="ltr">THE CLEAR CHOICE</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updatePreview() {
+      const enSlot = document.getElementById("cardEnSlot");
+      const arSlot = document.getElementById("cardArSlot");
+      const z = state.design.zoom;
+
+      [
+        { slot: enSlot, lang: "en" },
+        { slot: arSlot, lang: "ar" }
+      ].forEach(({ slot, lang }) => {
+        slot.style.width = `${595 * z}px`;
+        slot.style.height = `${842 * z}px`;
+        slot.style.position = "relative";
+        slot.innerHTML = renderAnnouncementCard(lang);
+        const card = slot.firstElementChild;
+        if (card) {
+          card.style.transform = `scale(${z})`;
+          card.style.transformOrigin = "top left";
+        }
+      });
+
+      const wrapEn = document.getElementById("wrapEn");
+      const wrapAr = document.getElementById("wrapAr");
+      if (state.design.viewMode === "en") {
+        wrapEn.classList.remove("hidden");
+        wrapAr.classList.add("hidden");
+      } else if (state.design.viewMode === "ar") {
+        wrapEn.classList.add("hidden");
+        wrapAr.classList.remove("hidden");
+      } else {
+        wrapEn.classList.remove("hidden");
+        wrapAr.classList.remove("hidden");
+      }
+
+      const fnames = buildFilenames();
+      document.getElementById("previewFilenameEn").textContent = fnames.en + "pdf";
+      document.getElementById("previewFilenameAr").textContent = fnames.ar + "pdf";
+      document.getElementById("previewFilenameBoth").textContent = fnames.both + ".pdf";
+    }
+
+    function syncInputsFromState() {
+      const d = state.data;
+      const cfg = state.design;
+      document.getElementById("inpGender").value = d.gender;
+      document.getElementById("inpHonorific").value = d.honorific;
+      document.getElementById("inpNameEn").value = d.nameEn;
+      document.getElementById("inpNameAr").value = d.nameAr;
+      document.getElementById("inpJobTitleEn").value = d.jobTitleEn;
+      document.getElementById("inpJobTitleAr").value = d.jobTitleAr;
+      document.getElementById("inpDeptEn").value = d.deptEn;
+      document.getElementById("inpPlant").value = d.plant;
+      document.getElementById("inpCustomLocEn").value = d.customLocEn || "";
+      document.getElementById("inpCustomLocAr").value = d.customLocAr || "";
+      document.getElementById("customLocationWrap").classList.toggle("hidden", d.plant !== "Custom");
+      document.getElementById("inpJoinDate").value = d.joinDate;
+      document.getElementById("inpHeaderType").value = d.headerType;
+      document.getElementById("inpReportToEn").value = d.reportToEn;
+      document.getElementById("inpReportToAr").value = d.reportToAr;
+      document.getElementById("inpEduEn").value = d.eduEn;
+      document.getElementById("inpEduAr").value = d.eduAr;
+      document.getElementById("inpBioEn").value = d.bioEn;
+      document.getElementById("inpBioAr").value = d.bioAr;
+      document.getElementById("inpCompaniesEn").value = d.companiesEn;
+      document.getElementById("inpCompaniesAr").value = d.companiesAr;
+      document.getElementById("chkShowContact").checked = d.showContact;
+      document.getElementById("inpExt").value = d.ext;
+      document.getElementById("inpEmail").value = d.email;
+      document.getElementById("inpTitleEn").value = d.titleEn;
+      document.getElementById("inpTitleAr").value = d.titleAr;
+      document.getElementById("inpOpeningEn").value = d.openingEn;
+      document.getElementById("inpOpeningAr").value = d.openingAr;
+      document.getElementById("inpClosingEn").value = d.closingEn;
+      document.getElementById("inpClosingAr").value = d.closingAr;
+
+      document.getElementById("chkShowPhoto").checked = cfg.showPhoto;
+      document.getElementById("inpColorPrimary").value = cfg.primaryColor;
+      document.getElementById("inpColorDark").value = cfg.darkColor;
+      document.getElementById("inpColorTint").value = cfg.tintColor;
+      document.getElementById("inpFontEn").value = cfg.fontEn;
+      document.getElementById("inpFontAr").value = cfg.fontAr;
+      document.getElementById("inpAlign").value = cfg.align;
+      document.getElementById("inpPhotoShape").value = cfg.photoShape;
+      document.getElementById("inpFontScale").value = cfg.fontScale;
+      document.getElementById("lblFontScale").textContent = cfg.fontScale + "%";
+      document.getElementById("inpPhotoSize").value = cfg.photoSize;
+      document.getElementById("lblPhotoSize").textContent = cfg.photoSize + "px";
+      document.getElementById("inpSpacing").value = cfg.spacing;
+      document.getElementById("lblSpacing").textContent = ["Compact", "Normal", "Spacious"][cfg.spacing - 1];
+      document.getElementById("inpLogoSize").value = cfg.logoSize;
+      document.getElementById("lblLogoSize").textContent = cfg.logoSize + "px";
+      document.getElementById("chkIncludeNameInFile").checked = cfg.includeNameInFile;
+
+      renderCustomSectionsEditor();
+      updatePreview();
+    }
+
+    function renderCustomSectionsEditor() {
+      const container = document.getElementById("customSectionsList");
+      container.innerHTML = "";
+      state.data.customSections.forEach((sec, idx) => {
+        const div = document.createElement("div");
+        div.className = "bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-2";
+        div.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-700">Section #${idx + 1}</span>
+            <button type="button" class="del-sec-btn text-xs text-rose-600 hover:underline" data-idx="${idx}">Remove</button>
+          </div>
+          <input type="text" placeholder="Heading (EN)" value="${sec.titleEn || ''}" data-idx="${idx}" data-field="titleEn" class="sec-inp w-full text-xs border border-slate-300 rounded px-2 py-1" />
+          <input type="text" placeholder="Heading (AR)" dir="rtl" value="${sec.titleAr || ''}" data-idx="${idx}" data-field="titleAr" class="sec-inp w-full text-xs border border-slate-300 rounded px-2 py-1" />
+          <textarea placeholder="Content (EN)" rows="2" data-idx="${idx}" data-field="bodyEn" class="sec-inp w-full text-xs border border-slate-300 rounded px-2 py-1">${sec.bodyEn || ''}</textarea>
+          <textarea placeholder="Content (AR)" dir="rtl" rows="2" data-idx="${idx}" data-field="bodyAr" class="sec-inp w-full text-xs border border-slate-300 rounded px-2 py-1">${sec.bodyAr || ''}</textarea>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function translateText(text, from, to) {
+      if (!text || !text.trim()) return "";
+      const trimmed = text.trim();
+      if (from === "en" && to === "ar" && HR_DICT_EN_AR[trimmed]) {
+        return HR_DICT_EN_AR[trimmed];
+      }
+      if (from === "ar" && to === "en") {
+        const found = Object.entries(HR_DICT_EN_AR).find(([, ar]) => ar === trimmed);
+        if (found) return found[0];
+      }
+      try {
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed)}&langpair=${from}|${to}`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.responseData && json.responseData.translatedText) {
+            return json.responseData.translatedText;
+          }
+        }
+      } catch (e) {}
+      return trimmed;
+    }
+
+    async function runBatchTranslation(direction) {
+      const badge = document.getElementById("transStatusBadge");
+      badge.textContent = "Translating...";
+      badge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800";
+
+      const isEnToAr = direction === "en2ar";
+      const from = isEnToAr ? "en" : "ar";
+      const to = isEnToAr ? "ar" : "en";
+
+      const pairs = [
+        ["nameEn", "nameAr"],
+        ["jobTitleEn", "jobTitleAr"],
+        ["reportToEn", "reportToAr"],
+        ["eduEn", "eduAr"],
+        ["bioEn", "bioAr"],
+        ["companiesEn", "companiesAr"],
+        ["titleEn", "titleAr"],
+        ["openingEn", "openingAr"],
+        ["closingEn", "closingAr"]
+      ];
+
+      for (const [enKey, arKey] of pairs) {
+        const srcKey = isEnToAr ? enKey : arKey;
+        const dstKey = isEnToAr ? arKey : enKey;
+        if (state.data[srcKey]) {
+          state.data[dstKey] = await translateText(state.data[srcKey], from, to);
+        }
+      }
+
+      badge.textContent = "Synced";
+      badge.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+      syncInputsFromState();
+      showToast(isEnToAr ? "Translated English → Arabic" : "Translated Arabic → English");
+    }
+
+    // Unified High-Resolution Capture (exact 595 x 842 A4 canvas)
+    async function captureCardCanvas(lang) {
+      const host = document.createElement("div");
+      host.style.position = "fixed";
+      host.style.left = "-9999px";
+      host.style.top = "0";
+      host.style.width = "595px";
+      host.style.height = "842px";
+      host.innerHTML = renderAnnouncementCard(lang);
+      document.body.appendChild(host);
+      const target = host.firstElementChild;
+      target.style.transform = "none";
+      target.style.margin = "0";
+      target.style.width = "595px";
+      target.style.height = "842px";
+      await document.fonts.ready;
+      const canvas = await html2canvas(target, {
+        scale: 3,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        width: 595,
+        height: 842,
+        windowWidth: 595,
+        windowHeight: 842
+      });
+      document.body.removeChild(host);
+      return canvas;
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    async function exportImages(format, scope) {
+      showToast(`Generating ${format.toUpperCase()}...`);
+      const mime = format === "png" ? "image/png" : "image/jpeg";
+      const fnames = buildFilenames();
+
+      if (scope === "en" || scope === "ar") {
+        const canvas = await captureCardCanvas(scope);
+        canvas.toBlob(blob => triggerDownload(blob, `${fnames[scope]}${format}`), mime, 0.96);
+        showToast(`Downloaded ${scope.toUpperCase()} ${format.toUpperCase()}`);
+      } else {
+        const zip = new JSZip();
+        const cEn = await captureCardCanvas("en");
+        const cAr = await captureCardCanvas("ar");
+        const bEn = await new Promise(r => cEn.toBlob(r, mime, 0.96));
+        const bAr = await new Promise(r => cAr.toBlob(r, mime, 0.96));
+        zip.file(`${fnames.en}${format}`, bEn);
+        zip.file(`${fnames.ar}${format}`, bAr);
+        const content = await zip.generateAsync({ type: "blob" });
+        triggerDownload(content, `${fnames.both} (${format.toUpperCase()}).zip`);
+        showToast(`Downloaded EN + AR ${format.toUpperCase()} ZIP`);
+      }
+    }
+
+    async function exportPDF(scope) {
+      showToast("Building print-ready PDF...");
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+      const fnames = buildFilenames();
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+
+      if (scope === "en" || scope === "ar") {
+        const canvas = await captureCardCanvas(scope);
+        pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, pageW, pageH);
+        pdf.save(`${fnames[scope]}pdf`);
+      } else {
+        const cAr = await captureCardCanvas("ar");
+        const cEn = await captureCardCanvas("en");
+        pdf.addImage(cAr.toDataURL("image/png"), "PNG", 0, 0, pageW, pageH);
+        pdf.addPage();
+        pdf.addImage(cEn.toDataURL("image/png"), "PNG", 0, 0, pageW, pageH);
+        pdf.save(`${fnames.both}.pdf`);
+      }
+      showToast("PDF downloaded successfully");
+    }
+
+    function imgDrawingXml(rId, cxEmu, cyEmu, docPrId, name) {
+      return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">
+        <wp:extent cx="${cxEmu}" cy="${cyEmu}"/>
+        <wp:docPr id="${docPrId}" name="${name}"/>
+        <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+          <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+            <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+              <pic:nvPicPr><pic:cNvPr id="${docPrId}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr>
+              <pic:blipFill><a:blip r:embed="${rId}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+              <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cxEmu}" cy="${cyEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+            </pic:pic>
+          </a:graphicData>
+        </a:graphic>
+      </wp:inline></w:drawing></w:r>`;
+    }
+
+    // Option 1: Pixel-Perfect Full-Bleed A4 Word (.docx)
+    async function exportPixelPerfectDOCX(scope) {
+      showToast("Building Pixel-Perfect Word (.docx)...");
+      const fnames = buildFilenames();
+      const zip = new JSZip();
+      const mediaFolder = zip.folder("word").folder("media");
+      const rels = [];
+      let bodyXml = "";
+      let docPr = 1;
+
+      // Exact A4 page dimensions in EMUs (210mm x 297mm = 7560000 x 10692000 EMUs)
+      const cxA4 = 7560310;
+      const cyA4 = 10692130;
+
+      const langs = scope === "both" ? ["ar", "en"] : [scope];
+      for (let i = 0; i < langs.length; i++) {
+        const lang = langs[i];
+        const canvas = await captureCardCanvas(lang);
+        const pngData = dataUrlToUint8Array(canvas.toDataURL("image/png"));
+        const rId = `rId${i + 1}`;
+        mediaFolder.file(`page_${lang}.png`, pngData);
+        rels.push(`<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/page_${lang}.png"/>`);
+        bodyXml += `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${imgDrawingXml(rId, cxA4, cyA4, docPr++, `Announcement_${lang}`)}</w:p>`;
+      }
+
+      const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+          <w:body>${bodyXml}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body>
+        </w:document>`;
+
+      zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
+      zip.folder("_rels").file(".rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+      zip.folder("word").folder("_rels").file("document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join("")}</Relationships>`);
+      zip.folder("word").file("document.xml", docXml);
+
+      const blob = await zip.generateAsync({ type: "blob" });
+      const outName = scope === "both" ? `${fnames.both}.docx` : `${fnames[scope]}docx`;
+      triggerDownload(blob, outName);
+      showToast("Pixel-Perfect Word (.docx) downloaded");
+    }
+
+    // Option 2: Full-Page Editable Native Word (.docx) with 3-row edge-to-edge layout
+    async function exportEditableDOCX(scope) {
+      showToast("Building Full-Page Editable Word (.docx)...");
+      const d = state.data;
+      const cfg = state.design;
+      const names = getDisplayNames();
+      const fnames = buildFilenames();
+      const primaryHex = cfg.primaryColor.replace("#", "").toUpperCase();
+      const darkHex = cfg.darkColor.replace("#", "").toUpperCase();
+      const tintHex = cfg.tintColor.replace("#", "").toUpperCase();
+
+      function escXml(str) {
+        return (str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      const zip = new JSZip();
+      const mediaFolder = zip.folder("word").folder("media");
+      const relsEntries = [];
+
+      mediaFolder.file("logo_color.png", dataUrlToUint8Array(MEG_LOGO_SRC));
+      relsEntries.push(`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo_color.png"/>`);
+
+      const whiteSrc = MEG_LOGO_WHITE_SRC || MEG_LOGO_SRC;
+      mediaFolder.file("logo_white.png", dataUrlToUint8Array(whiteSrc));
+      relsEntries.push(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo_white.png"/>`);
+
+      let hasPortrait = false;
+      if (cfg.showPhoto && STYLED_PORTRAIT_SRC) {
+        mediaFolder.file("employee_photo.png", dataUrlToUint8Array(STYLED_PORTRAIT_SRC));
+        relsEntries.push(`<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/employee_photo.png"/>`);
+        hasPortrait = true;
+      }
+
+      let docPrCounter = 1;
+
+      function buildFullPageTable(lang) {
+        const isAr = lang === "ar";
+        const bidi = isAr ? "<w:bidi/>" : "";
+        const rtlRun = isAr ? "<w:rtl/>" : "";
+        const jc = cfg.align === "center" ? "center" : (isAr ? "right" : "left");
+        const fontCs = isAr ? "Cairo" : "Calibri";
+        const rFonts = `<w:rFonts w:ascii="${fontCs}" w:hAnsi="${fontCs}" w:cs="${fontCs}"/>`;
+
+        const p = (txt, size, bold, color, after = 120, customJc = jc) => `
+          <w:p>
+            <w:pPr>${bidi}<w:jc w:val="${customJc}"/><w:spacing w:before="0" w:after="${after}"/></w:pPr>
+            <w:r>
+              <w:rPr>${rFonts}${rtlRun}${bold ? '<w:b/><w:bCs/>' : ''}<w:color w:val="${color || '1E293B'}"/><w:sz w:val="${Math.round(size * 2)}"/><w:szCs w:val="${Math.round(size * 2)}"/></w:rPr>
+              <w:t xml:space="preserve">${escXml(txt)}</w:t>
+            </w:r>
+          </w:p>`;
+
+        const title = isAr ? (d.titleAr || "إعلان تنظيمي") : (d.titleEn || "Organizational Announcement");
+        const opening = isAr ? d.openingAr : d.openingEn;
+        const fullName = isAr ? names.arFull : names.enFull;
+        const posLabel = isAr ? "في وظيفة" : "In the position of";
+        const jobTitle = isAr ? (d.jobTitleAr || "المسمى الوظيفي") : (d.jobTitleEn || "Job Title");
+        const locText = getLocationDisplay(lang);
+        const deptText = isAr ? (HR_DICT_EN_AR[d.deptEn] || d.deptEn) : d.deptEn;
+        const metaBadge = [deptText, locText].filter(Boolean).join("  •  ");
+        const reportLine = isAr ? (d.reportToAr ? `ويتبع إدارياً وفنياً إلى ${d.reportToAr}` : "") : (d.reportToEn ? `Reporting directly to ${d.reportToEn}` : "");
+        const dateLine = isAr ? `وذلك اعتباراً من ${formatDateAr(d.joinDate)}` : `Effective ${formatDateEn(d.joinDate)}`;
+        const edu = isAr ? d.eduAr : d.eduEn;
+        const bio = isAr ? d.bioAr : d.bioEn;
+        const companies = isAr ? d.companiesAr : d.companiesEn;
+        const closing = isAr ? d.closingAr : d.closingEn;
+
+        const logoH = Math.round(cfg.logoSize * 9525);
+        const logoW = Math.round(logoH * (541 / 130));
+        const isHeritage = cfg.template === "heritage";
+        const headerFill = isHeritage ? primaryHex : "FFFFFF";
+        const headerLogoId = isHeritage ? "rId2" : "rId1";
+        const headerTitleColor = isHeritage ? "FFFFFF" : primaryHex;
+        const headerBorder = cfg.template === "editorial" ? `<w:bottom w:val="single" w:sz="18" w:color="${primaryHex}"/>` : `<w:bottom w:val="single" w:sz="6" w:color="E2E8F0"/>`;
+
+        let bodyInner = "";
+        if (hasPortrait) {
+          const pEmu = Math.round((cfg.photoSize + 16) * 9525);
+          bodyInner += `<w:p><w:pPr><w:jc w:val="${jc}"/><w:spacing w:after="160"/></w:pPr>${imgDrawingXml("rId3", pEmu, pEmu, docPrCounter++, "Employee_Photo")}</w:p>`;
+        }
+        bodyInner += p(opening, 11.5, false, "475569", 140);
+        bodyInner += p(fullName, 20, true, darkHex, 60);
+        bodyInner += p(posLabel, 10.5, false, "64748B", 40);
+        bodyInner += p(jobTitle, 15, true, primaryHex, metaBadge ? 40 : 160);
+        if (metaBadge) bodyInner += p(metaBadge, 10, true, "64748B", 160);
+
+        // Reporting & Date Card
+        bodyInner += `
+          <w:tbl>
+            <w:tblPr>
+              <w:tblW w:w="5000" w:type="pct"/><w:jc w:val="center"/>
+              <w:tblCellMar><w:top w:w="140" w:type="dxa"/><w:bottom w:w="140" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:right w:w="220" w:type="dxa"/></w:tblCellMar>
+              <w:tblBorders><w:top w:val="single" w:sz="4" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="4" w:color="CBD5E1"/><w:left w:val="single" w:sz="4" w:color="CBD5E1"/><w:right w:val="single" w:sz="4" w:color="CBD5E1"/></w:tblBorders>
+            </w:tblPr>
+            <w:tr><w:tc><w:tcPr><w:shd w:val="clear" w:fill="${tintHex}"/></w:tcPr>
+              ${reportLine ? p(reportLine, 11, true, darkHex, 40) : ""}
+              ${p(dateLine, 11, true, primaryHex, 0)}
+            </w:tc></w:tr>
+          </w:tbl>
+          <w:p><w:pPr><w:spacing w:after="140"/></w:pPr></w:p>`;
+
+        if (edu) bodyInner += p(edu, 11, true, darkHex, 80);
+        if (bio) bodyInner += p(bio, 11, false, "334155", 100);
+
+        if (companies) {
+          bodyInner += `
+            <w:tbl>
+              <w:tblPr>
+                <w:tblW w:w="5000" w:type="pct"/><w:jc w:val="center"/>
+                <w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:left w:w="180" w:type="dxa"/><w:right w:w="180" w:type="dxa"/></w:tblCellMar>
+                <w:tblBorders><w:top w:val="single" w:sz="4" w:color="E2E8F0"/><w:bottom w:val="single" w:sz="4" w:color="E2E8F0"/><w:left w:val="single" w:sz="4" w:color="E2E8F0"/><w:right w:val="single" w:sz="4" w:color="E2E8F0"/></w:tblBorders>
+              </w:tblPr>
+              <w:tr><w:tc><w:tcPr><w:shd w:val="clear" w:fill="F8FAFC"/></w:tcPr>
+                ${p(companies, 10.5, true, darkHex, 0)}
+              </w:tc></w:tr>
+            </w:tbl>
+            <w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>`;
+        }
+
+        (d.customSections || []).forEach(sec => {
+          const st = isAr ? sec.titleAr : sec.titleEn;
+          const sb = isAr ? sec.bodyAr : sec.bodyEn;
+          if (!st && !sb) return;
+          const sideBorder = isAr ? `<w:right w:val="single" w:sz="24" w:color="${primaryHex}"/>` : `<w:left w:val="single" w:sz="24" w:color="${primaryHex}"/>`;
+          bodyInner += `
+            <w:tbl>
+              <w:tblPr>
+                <w:tblW w:w="5000" w:type="pct"/><w:jc w:val="center"/>
+                <w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:left w:w="180" w:type="dxa"/><w:right w:w="180" w:type="dxa"/></w:tblCellMar>
+                <w:tblBorders><w:top w:val="none"/><w:bottom w:val="none"/><w:left w:val="none"/><w:right w:val="none"/>${sideBorder}</w:tblBorders>
+              </w:tblPr>
+              <w:tr><w:tc><w:tcPr><w:shd w:val="clear" w:fill="${tintHex}"/></w:tcPr>
+                ${st ? p(st, 10.5, true, primaryHex, 40, isAr ? "right" : "left") : ""}
+                ${sb ? p(sb, 10.5, false, "334155", 0, isAr ? "right" : "left") : ""}
+              </w:tc></w:tr>
+            </w:tbl>
+            <w:p><w:pPr><w:spacing w:after="100"/></w:pPr></w:p>`;
+        });
+
+        bodyInner += p(closing, 11, false, "475569", 140);
+
+        if (d.showContact && (d.ext || d.email)) {
+          const contactLine = [
+            d.ext ? `${isAr ? 'التليفون الداخلي:' : 'Ext:'} ${d.ext}` : "",
+            d.email ? `${isAr ? 'البريد الإلكتروني:' : 'Email:'} ${d.email}` : ""
+          ].filter(Boolean).join("     |     ");
+          bodyInner += `
+            <w:tbl>
+              <w:tblPr>
+                <w:tblW w:w="5000" w:type="pct"/><w:jc w:val="center"/>
+                <w:tblCellMar><w:top w:w="90" w:type="dxa"/><w:bottom w:w="90" w:type="dxa"/><w:left w:w="180" w:type="dxa"/><w:right w:w="180" w:type="dxa"/></w:tblCellMar>
+                <w:tblBorders><w:top w:val="single" w:sz="4" w:color="E2E8F0"/><w:bottom w:val="single" w:sz="4" w:color="E2E8F0"/><w:left w:val="single" w:sz="4" w:color="E2E8F0"/><w:right w:val="single" w:sz="4" w:color="E2E8F0"/></w:tblBorders>
+              </w:tblPr>
+              <w:tr><w:tc><w:tcPr><w:shd w:val="clear" w:fill="F8FAFC"/></w:tcPr>
+                ${p(contactLine, 10, false, "334155", 0)}
+              </w:tc></w:tr>
+            </w:tbl>`;
+        }
+
+        const fLogoH = Math.round(24 * 9525);
+        const fLogoW = Math.round(fLogoH * (541 / 130));
+
+        // Full-page 3-row outer layout table (total height ~16838 dxa = full A4 page!)
+        return `
+          <w:tbl>
+            <w:tblPr>
+              <w:tblW w:w="11906" w:type="dxa"/>
+              <w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>
+            </w:tblPr>
+            ${cfg.template === "executive" ? `
+              <w:tr><w:trPr><w:trHeight w:val="120" w:hRule="exact"/></w:trPr>
+                <w:tc><w:tcPr><w:tcW w:w="11906" w:type="dxa"/><w:shd w:val="clear" w:fill="${primaryHex}"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p></w:tc>
+              </w:tr>` : ""}
+            <w:tr><w:trPr><w:trHeight w:val="1200" w:hRule="atLeast"/></w:trPr>
+              <w:tc><w:tcPr><w:tcW w:w="11906" w:type="dxa"/><w:shd w:val="clear" w:fill="${headerFill}"/><w:tcBorders>${headerBorder}</w:tcBorders><w:tcMar><w:top w:w="220" w:type="dxa"/><w:bottom w:w="200" w:type="dxa"/><w:left w:w="640" w:type="dxa"/><w:right w:w="640" w:type="dxa"/></w:tcMar></w:tcPr>
+                <w:tbl>
+                  <w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/></w:tblBorders></w:tblPr>
+                  <w:tr>
+                    <w:tc><w:tcPr><w:tblW w:w="2500" w:type="pct"/><w:vAlign w:val="center"/></w:tcPr>
+                      <w:p><w:pPr><w:jc w:val="left"/><w:spacing w:after="0"/></w:pPr>${imgDrawingXml(headerLogoId, logoW, logoH, docPrCounter++, "MEG_Header_Logo")}</w:p>
+                    </w:tc>
+                    <w:tc><w:tcPr><w:tblW w:w="2500" w:type="pct"/><w:vAlign w:val="center"/></w:tcPr>
+                      ${p(title, 14, true, headerTitleColor, 0, "right")}
+                    </w:tc>
+                  </w:tr>
+                </w:tbl>
+              </w:tc>
+            </w:tr>
+            <w:tr><w:trPr><w:trHeight w:val="14400" w:hRule="atLeast"/></w:trPr>
+              <w:tc><w:tcPr><w:tcW w:w="11906" w:type="dxa"/><w:vAlign w:val="center"/><w:tcMar><w:top w:w="300" w:type="dxa"/><w:bottom w:w="300" w:type="dxa"/><w:left w:w="840" w:type="dxa"/><w:right w:w="840" w:type="dxa"/></w:tcMar></w:tcPr>
+                ${bodyInner}
+              </w:tc>
+            </w:tr>
+            <w:tr><w:trPr><w:trHeight w:val="900" w:hRule="exact"/></w:trPr>
+              <w:tc><w:tcPr><w:tcW w:w="11906" w:type="dxa"/><w:vAlign w:val="center"/><w:shd w:val="clear" w:fill="${darkHex}"/><w:tcMar><w:top w:w="160" w:type="dxa"/><w:bottom w:w="160" w:type="dxa"/><w:left w:w="640" w:type="dxa"/><w:right w:w="640" w:type="dxa"/></w:tcMar></w:tcPr>
+                <w:tbl>
+                  <w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/></w:tblBorders></w:tblPr>
+                  <w:tr>
+                    <w:tc><w:tcPr><w:tblW w:w="2500" w:type="pct"/><w:vAlign w:val="center"/></w:tcPr>
+                      <w:p><w:pPr><w:jc w:val="left"/><w:spacing w:after="0"/></w:pPr>${imgDrawingXml("rId2", fLogoW, fLogoH, docPrCounter++, "MEG_Footer_Logo")}</w:p>
+                    </w:tc>
+                    <w:tc><w:tcPr><w:tblW w:w="2500" w:type="pct"/><w:vAlign w:val="center"/></w:tcPr>
+                      <w:p><w:pPr><w:jc w:val="right"/><w:spacing w:after="0"/></w:pPr>
+                        <w:r><w:rPr><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="18"/><w:spacing w:val="30"/></w:rPr><w:t>THE CLEAR CHOICE</w:t></w:r>
+                      </w:p>
+                    </w:tc>
+                  </w:tr>
+                </w:tbl>
+              </w:tc>
+            </w:tr>
+          </w:tbl>`;
+      }
+
+      let bodyXml = "";
+      if (scope === "en") bodyXml = buildFullPageTable("en");
+      else if (scope === "ar") bodyXml = buildFullPageTable("ar");
+      else bodyXml = buildFullPageTable("ar") + `<w:p><w:pPr><w:spacing w:after="0"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>` + buildFullPageTable("en");
+
+      const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+          <w:body>${bodyXml}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body>
+        </w:document>`;
+
+      zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
+      zip.folder("_rels").file(".rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+      zip.folder("word").folder("_rels").file("document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relsEntries.join("")}</Relationships>`);
+      zip.folder("word").file("document.xml", docXml);
+
+      const blob = await zip.generateAsync({ type: "blob" });
+      const outName = scope === "both" ? `${fnames.both} (Editable).docx` : `${fnames[scope].replace(/\.$/, '')} (Editable).docx`;
+      triggerDownload(blob, outName);
+      showToast("Full-Page Editable Word (.docx) downloaded");
+    }
+
+    function loadSavedTemplatesList() {
+      const el = document.getElementById("savedTemplatesList");
+      let items = [];
+      try {
+        items = JSON.parse(localStorage.getItem("meg_hr_templates") || "[]");
+      } catch (e) { items = []; }
+
+      if (!items.length) {
+        el.innerHTML = `<p class="text-slate-400 italic">No custom templates saved yet. Click "Save Template" in the header to store your current design.</p>`;
+        return;
+      }
+      el.innerHTML = items.map((t, i) => `
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          <span class="font-semibold text-slate-700">${t.name}</span>
+          <div class="flex gap-2">
+            <button type="button" class="load-saved-btn text-blue-600 font-semibold hover:underline" data-idx="${i}">Load</button>
+            <button type="button" class="del-saved-btn text-rose-600 hover:underline" data-idx="${i}">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      lucide.createIcons();
+      await document.fonts.ready;
+      await buildWhiteLogo();
+      await bakeStyledPortrait();
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => {
+            b.classList.remove("bg-white", "text-[#0047ba]", "shadow-sm");
+            b.classList.add("text-slate-600");
+          });
+          btn.classList.add("bg-white", "text-[#0047ba]", "shadow-sm");
+          btn.classList.remove("text-slate-600");
+          document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+          document.getElementById("panel-" + btn.dataset.tab).classList.remove("hidden");
+        });
+      });
+
+      function applyPreset(key) {
+        state.data = JSON.parse(JSON.stringify(PRESETS[key] || PRESETS.younes));
+        syncInputsFromState();
+        showToast(key === "blank" ? "Started new blank announcement" : 'Loaded "Sample: Maint. MEGQ"');
+      }
+      document.querySelectorAll(".preset-btn").forEach(b => b.addEventListener("click", () => applyPreset(b.dataset.preset)));
+      document.getElementById("mobilePresetSelect").addEventListener("change", e => applyPreset(e.target.value));
+
+      const fieldMap = {
+        inpGender: "gender", inpHonorific: "honorific",
+        inpNameEn: "nameEn", inpNameAr: "nameAr",
+        inpJobTitleEn: "jobTitleEn", inpJobTitleAr: "jobTitleAr",
+        inpDeptEn: "deptEn", inpPlant: "plant",
+        inpCustomLocEn: "customLocEn", inpCustomLocAr: "customLocAr",
+        inpJoinDate: "joinDate", inpHeaderType: "headerType",
+        inpReportToEn: "reportToEn", inpReportToAr: "reportToAr",
+        inpEduEn: "eduEn", inpEduAr: "eduAr",
+        inpBioEn: "bioEn", inpBioAr: "bioAr",
+        inpCompaniesEn: "companiesEn", inpCompaniesAr: "companiesAr",
+        inpExt: "ext", inpEmail: "email",
+        inpTitleEn: "titleEn", inpTitleAr: "titleAr",
+        inpOpeningEn: "openingEn", inpOpeningAr: "openingAr",
+        inpClosingEn: "closingEn", inpClosingAr: "closingAr"
+      };
+      Object.entries(fieldMap).forEach(([elId, key]) => {
+        const el = document.getElementById(elId);
+        el.addEventListener("input", () => {
+          state.data[key] = el.value;
+          if (elId === "inpPlant") {
+            document.getElementById("customLocationWrap").classList.toggle("hidden", el.value !== "Custom");
+          }
+          if (elId === "inpHeaderType") {
+            const titles = {
+              org: ["Organizational Announcement", "إعلان تنظيمي"],
+              welcome: ["Welcome Announcement", "رسالة ترحيب"],
+              appt: ["Appointment Notice", "قرار تعيين"]
+            };
+            const pair = titles[el.value];
+            if (pair) {
+              state.data.titleEn = pair[0];
+              state.data.titleAr = pair[1];
+              document.getElementById("inpTitleEn").value = pair[0];
+              document.getElementById("inpTitleAr").value = pair[1];
+            }
+          }
+          updatePreview();
+        });
+      });
+
+      document.getElementById("chkShowContact").addEventListener("change", e => {
+        state.data.showContact = e.target.checked;
+        updatePreview();
+      });
+      document.getElementById("chkShowPhoto").addEventListener("change", e => {
+        state.design.showPhoto = e.target.checked;
+        updatePreview();
+      });
+      document.getElementById("chkIncludeNameInFile").addEventListener("change", e => {
+        state.design.includeNameInFile = e.target.checked;
+        updatePreview();
+      });
+
+      // Interactive Circular Photo Cropper Controller
+      let cropDraft = { x: 0, y: 0, zoom: 1 };
+      let cropImgObj = null;
+      let isDraggingCrop = false;
+      let dragStart = { x: 0, y: 0 };
+
+      function drawCropPreview() {
+        const canvas = document.getElementById("cropCanvas");
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, 280, 280);
+        if (!cropImgObj) return;
+        const circleSize = 244;
+        const minDim = Math.min(cropImgObj.naturalWidth, cropImgObj.naturalHeight);
+        const baseScale = circleSize / minDim;
+        const drawW = cropImgObj.naturalWidth * baseScale * cropDraft.zoom;
+        const drawH = cropImgObj.naturalHeight * baseScale * cropDraft.zoom;
+        const dx = (280 - drawW) / 2 + cropDraft.x;
+        const dy = (280 - drawH) / 2 + cropDraft.y;
+        ctx.drawImage(cropImgObj, dx, dy, drawW, drawH);
+      }
+
+      function openCropModal() {
+        if (!state.design.rawPhotoDataUrl) return;
+        cropDraft = { ...state.design.crop };
+        document.getElementById("inpCropZoom").value = cropDraft.zoom;
+        document.getElementById("lblCropZoom").textContent = Math.round(cropDraft.zoom * 100) + "%";
+        cropImgObj = new Image();
+        cropImgObj.onload = () => {
+          drawCropPreview();
+          const m = document.getElementById("cropModal");
+          m.classList.remove("hidden");
+          m.classList.add("flex");
+        };
+        cropImgObj.src = state.design.rawPhotoDataUrl;
+      }
+
+      function closeCropModal() {
+        const m = document.getElementById("cropModal");
+        m.classList.add("hidden");
+        m.classList.remove("flex");
+      }
+
+      const cropCanvasEl = document.getElementById("cropCanvas");
+      cropCanvasEl.addEventListener("pointerdown", e => {
+        isDraggingCrop = true;
+        dragStart = { x: e.clientX - cropDraft.x, y: e.clientY - cropDraft.y };
+        cropCanvasEl.setPointerCapture(e.pointerId);
+      });
+      cropCanvasEl.addEventListener("pointermove", e => {
+        if (!isDraggingCrop) return;
+        cropDraft.x = e.clientX - dragStart.x;
+        cropDraft.y = e.clientY - dragStart.y;
+        drawCropPreview();
+      });
+      cropCanvasEl.addEventListener("pointerup", () => { isDraggingCrop = false; });
+      cropCanvasEl.addEventListener("pointercancel", () => { isDraggingCrop = false; });
+
+      document.getElementById("inpCropZoom").addEventListener("input", e => {
+        cropDraft.zoom = parseFloat(e.target.value);
+        document.getElementById("lblCropZoom").textContent = Math.round(cropDraft.zoom * 100) + "%";
+        drawCropPreview();
+      });
+      document.getElementById("btnCropZoomOut").addEventListener("click", () => {
+        cropDraft.zoom = Math.max(1, Math.round((cropDraft.zoom - 0.1) * 100) / 100);
+        document.getElementById("inpCropZoom").value = cropDraft.zoom;
+        document.getElementById("lblCropZoom").textContent = Math.round(cropDraft.zoom * 100) + "%";
+        drawCropPreview();
+      });
+      document.getElementById("btnCropZoomIn").addEventListener("click", () => {
+        cropDraft.zoom = Math.min(3, Math.round((cropDraft.zoom + 0.1) * 100) / 100);
+        document.getElementById("inpCropZoom").value = cropDraft.zoom;
+        document.getElementById("lblCropZoom").textContent = Math.round(cropDraft.zoom * 100) + "%";
+        drawCropPreview();
+      });
+      document.querySelectorAll(".crop-nudge").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const dir = btn.dataset.nudge;
+          if (dir === "left") cropDraft.x -= 6;
+          if (dir === "right") cropDraft.x += 6;
+          if (dir === "up") cropDraft.y -= 6;
+          if (dir === "down") cropDraft.y += 6;
+          drawCropPreview();
+        });
+      });
+      document.getElementById("btnCropReset").addEventListener("click", () => {
+        cropDraft = { x: 0, y: 0, zoom: 1 };
+        document.getElementById("inpCropZoom").value = 1;
+        document.getElementById("lblCropZoom").textContent = "100%";
+        drawCropPreview();
+      });
+      document.getElementById("btnCropCancel").addEventListener("click", closeCropModal);
+      document.getElementById("btnCropCancelTop").addEventListener("click", closeCropModal);
+      document.getElementById("btnCropApply").addEventListener("click", async () => {
+        state.design.crop = { ...cropDraft };
+        const cropped = await renderCroppedSquareFromRaw(state.design.rawPhotoDataUrl, state.design.crop, 600);
+        state.design.photoDataUrl = cropped;
+        await bakeStyledPortrait();
+        const thumb = document.getElementById("photoThumb");
+        thumb.src = cropped;
+        thumb.classList.remove("hidden");
+        document.getElementById("photoThumbPlaceholder").classList.add("hidden");
+        document.getElementById("btnOpenCropper").classList.remove("hidden");
+        closeCropModal();
+        updatePreview();
+        showToast("Circular portrait crop applied");
+      });
+
+      document.getElementById("btnOpenCropper").addEventListener("click", openCropModal);
+
+      document.getElementById("photoInput").addEventListener("change", e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async ev => {
+          state.design.rawPhotoDataUrl = ev.target.result;
+          state.design.crop = { x: 0, y: 0, zoom: 1 };
+          const cropped = await renderCroppedSquareFromRaw(state.design.rawPhotoDataUrl, state.design.crop, 600);
+          state.design.photoDataUrl = cropped;
+          await bakeStyledPortrait();
+          const thumb = document.getElementById("photoThumb");
+          thumb.src = cropped;
+          thumb.classList.remove("hidden");
+          document.getElementById("photoThumbPlaceholder").classList.add("hidden");
+          document.getElementById("btnOpenCropper").classList.remove("hidden");
+          updatePreview();
+          openCropModal();
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+      });
+
+      document.getElementById("btnRemovePhoto").addEventListener("click", async () => {
+        state.design.rawPhotoDataUrl = "";
+        state.design.photoDataUrl = "";
+        state.design.crop = { x: 0, y: 0, zoom: 1 };
+        await bakeStyledPortrait();
+        document.getElementById("photoThumb").classList.add("hidden");
+        document.getElementById("photoThumbPlaceholder").classList.remove("hidden");
+        document.getElementById("btnOpenCropper").classList.add("hidden");
+        updatePreview();
+      });
+
+      document.getElementById("btnAddSection").addEventListener("click", () => {
+        state.data.customSections.push({ titleEn: "Key Focus Areas", titleAr: "مجالات العمل الرئيسية", bodyEn: "", bodyAr: "" });
+        renderCustomSectionsEditor();
+        updatePreview();
+      });
+
+      document.getElementById("customSectionsList").addEventListener("input", e => {
+        if (!e.target.classList.contains("sec-inp")) return;
+        const idx = parseInt(e.target.dataset.idx, 10);
+        state.data.customSections[idx][e.target.dataset.field] = e.target.value;
+        updatePreview();
+      });
+
+      document.getElementById("customSectionsList").addEventListener("click", e => {
+        if (!e.target.classList.contains("del-sec-btn")) return;
+        const idx = parseInt(e.target.dataset.idx, 10);
+        state.data.customSections.splice(idx, 1);
+        renderCustomSectionsEditor();
+        updatePreview();
+      });
+
+      document.getElementById("btnTranslateEnToAr").addEventListener("click", () => runBatchTranslation("en2ar"));
+      document.getElementById("btnTranslateArToEn").addEventListener("click", () => runBatchTranslation("ar2en"));
+
+      document.querySelectorAll(".tpl-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.design.template = btn.dataset.template;
+          document.querySelectorAll(".tpl-btn").forEach(b => {
+            b.classList.remove("border-[#0047ba]", "bg-blue-50/50");
+            b.classList.add("border-slate-200");
+          });
+          btn.classList.add("border-[#0047ba]", "bg-blue-50/50");
+          btn.classList.remove("border-slate-200");
+          updatePreview();
+        });
+      });
+
+      const PALETTES = {
+        meg: { primary: "#0047ba", dark: "#0a1931", tint: "#f0f5ff" },
+        navy: { primary: "#0f172a", dark: "#020617", tint: "#f1f5f9" },
+        slate: { primary: "#1e40af", dark: "#172554", tint: "#eff6ff" }
+      };
+      document.querySelectorAll(".palette-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const p = PALETTES[btn.dataset.palette];
+          state.design.primaryColor = p.primary;
+          state.design.darkColor = p.dark;
+          state.design.tintColor = p.tint;
+          await bakeStyledPortrait();
+          syncInputsFromState();
+        });
+      });
+
+      ["inpColorPrimary", "inpColorDark", "inpColorTint"].forEach((id, i) => {
+        const keys = ["primaryColor", "darkColor", "tintColor"];
+        document.getElementById(id).addEventListener("input", async e => {
+          state.design[keys[i]] = e.target.value;
+          await bakeStyledPortrait();
+          updatePreview();
+        });
+      });
+
+      document.getElementById("inpFontEn").addEventListener("change", async e => { state.design.fontEn = e.target.value; updatePreview(); await document.fonts.ready; updatePreview(); });
+      document.getElementById("inpFontAr").addEventListener("change", async e => { state.design.fontAr = e.target.value; updatePreview(); await document.fonts.ready; updatePreview(); });
+      document.getElementById("inpAlign").addEventListener("change", e => { state.design.align = e.target.value; updatePreview(); });
+      document.getElementById("inpPhotoShape").addEventListener("change", async e => {
+        state.design.photoShape = e.target.value;
+        await bakeStyledPortrait();
+        updatePreview();
+      });
+
+      document.getElementById("inpFontScale").addEventListener("input", e => {
+        state.design.fontScale = parseInt(e.target.value, 10);
+        document.getElementById("lblFontScale").textContent = state.design.fontScale + "%";
+        updatePreview();
+      });
+      document.getElementById("inpPhotoSize").addEventListener("input", async e => {
+        state.design.photoSize = parseInt(e.target.value, 10);
+        document.getElementById("lblPhotoSize").textContent = state.design.photoSize + "px";
+        await bakeStyledPortrait();
+        updatePreview();
+      });
+      document.getElementById("inpSpacing").addEventListener("input", e => {
+        state.design.spacing = parseInt(e.target.value, 10);
+        document.getElementById("lblSpacing").textContent = ["Compact", "Normal", "Spacious"][state.design.spacing - 1];
+        updatePreview();
+      });
+      document.getElementById("inpLogoSize").addEventListener("input", e => {
+        state.design.logoSize = parseInt(e.target.value, 10);
+        document.getElementById("lblLogoSize").textContent = state.design.logoSize + "px";
+        updatePreview();
+      });
+
+      document.querySelectorAll(".view-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.design.viewMode = btn.dataset.view;
+          document.querySelectorAll(".view-btn").forEach(b => {
+            b.classList.remove("bg-white", "text-[#0047ba]", "shadow-sm");
+            b.classList.add("text-slate-600");
+          });
+          btn.classList.add("bg-white", "text-[#0047ba]", "shadow-sm");
+          btn.classList.remove("text-slate-600");
+          updatePreview();
+        });
+      });
+      document.getElementById("inpZoom").addEventListener("change", e => {
+        state.design.zoom = parseFloat(e.target.value);
+        updatePreview();
+      });
+
+      document.querySelectorAll(".export-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const [fmt, scope] = btn.dataset.export.split("-");
+          if (fmt === "pdf") exportPDF(scope);
+          else if (fmt === "docxexact") exportPixelPerfectDOCX(scope);
+          else if (fmt === "docx") exportEditableDOCX(scope);
+          else exportImages(fmt, scope);
+        });
+      });
+
+      document.getElementById("btnSavePreset").addEventListener("click", () => {
+        try {
+          const items = JSON.parse(localStorage.getItem("meg_hr_templates") || "[]");
+          const label = `${state.design.template.toUpperCase()} — ${state.data.jobTitleEn || "Custom"} (${new Date().toLocaleDateString()})`;
+          items.unshift({ name: label, state: JSON.parse(JSON.stringify(state)) });
+          localStorage.setItem("meg_hr_templates", JSON.stringify(items.slice(0, 10)));
+          loadSavedTemplatesList();
+          showToast("Template saved to browser");
+        } catch (e) {
+          showToast("Saved for current session");
+        }
+      });
+
+      document.getElementById("savedTemplatesList").addEventListener("click", async e => {
+        const idx = parseInt(e.target.dataset.idx, 10);
+        if (isNaN(idx)) return;
+        try {
+          const items = JSON.parse(localStorage.getItem("meg_hr_templates") || "[]");
+          if (e.target.classList.contains("load-saved-btn") && items[idx]) {
+            state = JSON.parse(JSON.stringify(items[idx].state));
+            await bakeStyledPortrait();
+            syncInputsFromState();
+            showToast("Template loaded");
+          } else if (e.target.classList.contains("del-saved-btn")) {
+            items.splice(idx, 1);
+            localStorage.setItem("meg_hr_templates", JSON.stringify(items));
+            loadSavedTemplatesList();
+          }
+        } catch (err) {}
+      });
+
+      document.getElementById("btnExportConfig").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        triggerDownload(blob, "MEG-Announcement-Template.json");
+        showToast("Template JSON exported");
+      });
+
+      document.getElementById("btnShareGuide").addEventListener("click", () => {
+        const m = document.getElementById("shareModal");
+        m.classList.remove("hidden");
+        m.classList.add("flex");
+      });
+      document.getElementById("btnCloseShare").addEventListener("click", () => {
+        const m = document.getElementById("shareModal");
+        m.classList.add("hidden");
+        m.classList.remove("flex");
+      });
+
+      loadSavedTemplatesList();
+      syncInputsFromState();
+    });
+  </script>
+</body>
+</html>
